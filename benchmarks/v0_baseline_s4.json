@@ -1,0 +1,32 @@
+{
+  "engine": "mlx_lm_baseline",
+  "engine_module": "engines/mlx_baseline.py",
+  "supports_mtp": false,
+  "timestamp": "2026-12-06 00:22:11",
+  "all_gates_pass": true,
+  "bench": {
+    "S4_cold32k": {
+      "decode_tok_s": 4.999452277698846,
+      "decode_tok_s_runs": [
+        4.999452277698846,
+        4.093694633953451,
+        5.690619597375995
+      ],
+      "prefill_tok_s": 437.54081644655986,
+      "prefill_tok_s_runs": [
+        440.567636375258,
+        414.1717814978043,
+        437.54081644655986
+      ],
+      "ttft_s": 74.89129875041544,
+      "mean_accepted_tokens": null,
+      "rss_gb": 0.1829376220703125,
+      "gpu_active_gb": 18.932632656,
+      "gpu_peak_gb": 21.926174932,
+      "swapin_delta": 306490,
+      "swapout_delta": 1513989
+    },
+    "swap_triggered": true
+  },
+  "overall_pass": false
+}
