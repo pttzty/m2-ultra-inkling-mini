@@ -1,0 +1,30 @@
+# Model weights & local environments
+models/
+.venv/
+venv/
+scratch/
+
+# Build artifacts & compiled libraries
+build/
+*.o
+*.so
+*.dylib
+*.metallib
+*.bin
+*.packed
+
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Binary golden arrays (regenerable via eval/build_golden.py)
+eval/golden/*.npz
+eval/golden/*.npy
+eval/golden/*.safetensors
+
+# OS & editor files
+.DS_Store
+*.swp
+.vscode/
+.idea/

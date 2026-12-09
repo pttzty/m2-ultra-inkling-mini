@@ -1,0 +1,6 @@
+numpy>=1.26
+transformers>=4.48
+tokenizers>=0.20
+safetensors>=0.4
+huggingface_hub>=0.26
+scipy>=1.13
