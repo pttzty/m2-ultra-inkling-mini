@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Inkling-2-Mini · 3-Way Real-Time Speed Showdown (M2 Ultra)</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --border: rgba(148, 163, 184, 0.18);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --cyan: #38bdf8;
+      --green: #34d399;
+      --orange: #fb923c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at 15% 0%, rgba(56,189,248,0.10), transparent 40%),
+                  radial-gradient(circle at 85% 5%, rgba(52,211,153,0.09), transparent 38%),
+                  var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+      padding: 24px 20px 56px;
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1200px; margin: 0 auto; }
+    .mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-variant-numeric: tabular-nums; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 20px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    h1 { margin: 0; font-size: 22px; letter-spacing: -0.02em; }
+    .sub { color: var(--muted); font-size: 13.5px; margin-top: 4px; }
+    .nav { display: flex; gap: 10px; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .btn:hover { border-color: var(--cyan); color: #fff; }
+    .player-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+    }
+    video {
+      width: 100%;
+      border-radius: 10px;
+      background: #020617;
+      display: block;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 18px;
+    }
+    @media (max-width: 760px) { .stats { grid-template-columns: 1fr; } }
+    .stat {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .stat.winner { border-color: rgba(52,211,153,0.45); }
+    .label { font-size: 12.5px; color: var(--muted); }
+    .val { font-size: 24px; font-weight: 700; margin: 4px 0 2px; }
+    .meta { font-size: 12.5px; color: var(--muted); }
+    .c-orange { color: var(--orange); }
+    .c-cyan { color: var(--cyan); }
+    .c-green { color: var(--green); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Inkling-2-Mini (26B Looped MoE) · 3-Way Real-Time Speed Showdown</h1>
+        <div class="sub">Apple M2 Ultra 64 GB · Real-Time 1× (37.4s, 1080p60) · Identical Native Weights (NVFP4 + MXFP8 + BF16) · BS = 1 · 0 Swap</div>
+      </div>
+      <div class="nav">
+        <a class="btn" href="./progress.html">📊 Progress Dashboard</a>
+        <a class="btn" href="./assets/inkling_3way_comparison.mp4" download>⬇ Download MP4</a>
+        <a class="btn" href="https://github.com/pttzty/m2-ultra-inkling-mini">GitHub ↗</a>
+      </div>
+    </header>
+
+    <div class="player-card">
+      <video controls autoplay muted playsinline preload="metadata" poster="./assets/comparison_poster.png">
+        <source src="./assets/inkling_3way_comparison.mp4" type="video/mp4" />
+        Your browser does not support HTML5 video. <a href="./assets/inkling_3way_comparison.mp4">Download the MP4</a>.
+      </video>
+    </div>
+
+    <div class="stats">
+      <div class="stat">
+        <div class="label">Official MLX (<code>mlx-lm</code> PR #2086 · No MTP)</div>
+        <div class="val mono c-orange">25.0 tok/s</div>
+        <div class="meta mono">DONE 33.08s · TTFT 192ms · 1.0× Baseline</div>
+      </div>
+      <div class="stat">
+        <div class="label">oMLX v0.8.6 (+DSpark MTP)</div>
+        <div class="val mono c-cyan">79.8 tok/s</div>
+        <div class="meta mono">DONE 11.03s · TTFT 189ms · 3.20× Faster</div>
+      </div>
+      <div class="stat winner">
+        <div class="label">Custom Metal Kernel (+DFlash 2)</div>
+        <div class="val mono c-green">177.7 tok/s</div>
+        <div class="meta mono">DONE 4.96s · TTFT 141ms · 7.12× vs MLX · 2.23× vs oMLX</div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
