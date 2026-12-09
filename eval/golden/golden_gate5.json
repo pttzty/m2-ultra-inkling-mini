@@ -1,0 +1,14 @@
+[
+  {
+    "id": "16k_plus_2k",
+    "cold_top1": 371,
+    "baseline_inc_top1": 371,
+    "baseline_inc_cos": 1.0
+  },
+  {
+    "id": "32k_plus_2k",
+    "cold_top1": 371,
+    "baseline_inc_top1": 371,
+    "baseline_inc_cos": 1.0000001192092896
+  }
+]
