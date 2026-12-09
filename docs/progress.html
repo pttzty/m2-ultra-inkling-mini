@@ -1,0 +1,1090 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Inkling-2-Mini M2 Ultra (BS=1) 极限优化进度看板</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #172033;
+      --border: rgba(148, 163, 184, 0.16);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --cyan: #38bdf8;
+      --green: #34d399;
+      --purple: #a78bfa;
+      --orange: #fb923c;
+      --amber: #f59e0b;
+      --red: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at 12% 0%, rgba(56,189,248,0.10), transparent 38%),
+                  radial-gradient(circle at 88% 4%, rgba(167,139,250,0.09), transparent 36%),
+                  var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Segoe UI", sans-serif;
+      line-height: 1.55;
+      padding: 24px 20px 60px;
+    }
+    .wrap { max-width: 1280px; margin: 0 auto; }
+    .mono { font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace; font-variant-numeric: tabular-nums; }
+    .small { font-size: 12px; }
+    .muted { color: var(--muted); }
+    .accent-cyan { color: var(--cyan); }
+    .accent-green { color: var(--green); }
+    .accent-purple { color: var(--purple); }
+    .accent-orange { color: var(--orange); }
+    .good { color: var(--green); font-weight: 600; }
+    .warn { color: var(--amber); font-weight: 600; }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 22px;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .subtitle { color: var(--muted); font-size: 13.5px; }
+    .header-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+    }
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+    .live-pill.running {
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      color: #6ee7b7;
+    }
+    .live-pill.idle {
+      background: rgba(148, 163, 184, 0.14);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      color: #cbd5e1;
+    }
+    .pulse {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: #34d399;
+      box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.7);
+      animation: pulse 1.8s infinite;
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.7); }
+      70% { box-shadow: 0 0 0 8px rgba(52, 211, 153, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
+    }
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .btn {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 4px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .btn:hover { border-color: var(--cyan); color: #fff; }
+
+    .active-task-box {
+      background: linear-gradient(90deg, rgba(56,189,248,0.10), rgba(16,185,129,0.08));
+      border: 1px solid rgba(56,189,248,0.32);
+      border-radius: 12px;
+      padding: 12px 16px;
+      margin-bottom: 20px;
+    }
+    .at-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 4px;
+    }
+    .at-label { font-weight: 700; color: #7dd3fc; font-size: 13px; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+    @media (max-width: 980px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 560px) { .kpi-grid { grid-template-columns: 1fr; } }
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 18px;
+      position: relative;
+      overflow: hidden;
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi-val { font-size: 30px; font-weight: 800; margin: 6px 0 4px; letter-spacing: -0.02em; }
+    .kpi-sub { font-size: 12.5px; color: var(--muted); }
+    .pbar {
+      height: 6px; background: rgba(148,163,184,0.16); border-radius: 99px;
+      margin-top: 10px; overflow: hidden;
+    }
+    .pbar > span { display: block; height: 100%; border-radius: 99px; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    @media (max-width: 960px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+      margin-bottom: 18px;
+    }
+    .grid-2 .card { margin-bottom: 0; }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .card h2 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+    .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+    .chart-svg { width: 100%; height: auto; display: block; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      padding: 10px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      background: rgba(15,23,42,0.45);
+    }
+    td.num, th.num {
+      text-align: right;
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    tr:last-child td { border-bottom: none; }
+    .table-scroll { overflow-x: auto; }
+
+    .mini-badge {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+      vertical-align: middle;
+    }
+    .badge-green { background: rgba(16,185,129,0.18); color: #6ee7b7; border: 1px solid rgba(52,211,153,0.3); }
+    .badge-blue { background: rgba(56,189,248,0.16); color: #7dd3fc; border: 1px solid rgba(56,189,248,0.3); }
+    .badge-amber { background: rgba(245,158,11,0.16); color: #fcd34d; border: 1px solid rgba(245,158,11,0.3); }
+    .badge-red { background: rgba(248,113,113,0.18); color: #fca5a5; border: 1px solid rgba(248,113,113,0.35); }
+
+    .stacked-bar {
+      display: flex;
+      height: 22px;
+      border-radius: 8px;
+      overflow: hidden;
+      background: rgba(148,163,184,0.12);
+      margin: 10px 0 14px;
+      gap: 2px;
+    }
+    .stacked-bar .seg { height: 100%; transition: opacity 0.15s; }
+    .stacked-bar .seg:hover { opacity: 0.82; }
+
+    .timeline { position: relative; padding-left: 22px; }
+    .timeline::before {
+      content: "";
+      position: absolute;
+      left: 7px; top: 8px; bottom: 8px; width: 2px;
+      background: rgba(148,163,184,0.22);
+    }
+    .tl-item { position: relative; margin-bottom: 14px; }
+    .tl-item:last-child { margin-bottom: 0; }
+    .tl-marker {
+      position: absolute; left: -19px; top: 14px;
+      width: 10px; height: 10px; border-radius: 50%;
+      background: var(--cyan); border: 2px solid var(--bg);
+    }
+    .tl-item.live .tl-marker { background: var(--green); box-shadow: 0 0 0 4px rgba(52,211,153,0.25); }
+    .tl-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 12px 15px;
+    }
+    .tl-item.live .tl-card { border-color: rgba(52,211,153,0.42); }
+    .tl-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .tl-id { font-weight: 800; color: var(--cyan); font-family: ui-monospace, monospace; font-size: 13px; }
+    .tl-title { font-weight: 700; font-size: 14px; }
+    .pill {
+      font-size: 11px; font-family: ui-monospace, monospace;
+      padding: 2px 8px; border-radius: 999px; font-weight: 600;
+    }
+    .pill-done { background: rgba(56,189,248,0.14); color: #7dd3fc; }
+    .pill-live { background: rgba(16,185,129,0.18); color: #6ee7b7; border: 1px solid rgba(52,211,153,0.4); }
+    .tl-metrics {
+      display: flex; flex-wrap: wrap; gap: 16px;
+      font-size: 12.5px; margin-bottom: 6px;
+    }
+    .tl-desc { margin: 0; font-size: 12.8px; color: #cbd5e1; }
+
+    .feed-item {
+      padding: 9px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .feed-item:last-child { border-bottom: none; }
+    .feed-meta { font-size: 11.5px; color: var(--cyan); margin-bottom: 2px; }
+    .feed-text { font-size: 12.8px; color: #cbd5e1; white-space: pre-wrap; }
+
+    .commit-row {
+      display: flex;
+      gap: 10px;
+      padding: 6px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 12.5px;
+      align-items: baseline;
+    }
+    .commit-row:last-child { border-bottom: none; }
+
+    .roofline-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 10px;
+    }
+    @media (max-width: 720px) { .roofline-strip { grid-template-columns: 1fr; } }
+    .rf-box {
+      background: rgba(15,23,42,0.6);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 13px;
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Inkling-2-Mini · Apple M2 Ultra 极限优化进度看板 <span class="mini-badge badge-blue">BS = 1 焦点</span></h1>
+      <div class="subtitle">
+        硬件: Mac Studio M2 Ultra (60-core GPU · 800 GB/s · 64GB 统一内存) · 模型: 24 物理 / 48 循环层 · 128 专家 Top-8 (NVFP4 + MXFP8 + BF16 + DFlash 2 MTP) · 最新标签: <strong>v10-attn128b</strong>
+      </div>
+    </div>
+    <div class="header-right">
+      <span class="live-pill running"><span class="pulse" style="animation:none"></span>v10-attn128b · 5/5 Gates PASS · 0 Swap</span>
+      <div class="controls">
+        <a class="btn" style="text-decoration:none" href="./demo.html">▶ 37s Speed Showdown</a>
+        <a class="btn" style="text-decoration:none" href="https://github.com/pttzty/m2-ultra-inkling-mini">GitHub Repository ↗</a>
+      </div>
+    </div>
+  </header>
+
+  
+
+  <!-- KPI Strip -->
+  <section class="kpi-grid">
+    <div class="kpi">
+      <div class="kpi-label">BS=1 Decode 峰值 (MTP · S2)</div>
+      <div class="kpi-val mono accent-green">146.15 <span style="font-size:15px;font-weight:600">tok/s</span></div>
+      <div class="kpi-sub">vs mlx-lm 23.53: <strong>6.21×</strong> · vs oMLX 59.2: <strong>+146.9%</strong></div>
+      <div class="pbar"><span style="width:100.0%;background:linear-gradient(90deg,#10b981,#34d399)"></span></div>
+      <div class="small muted mono" style="margin-top:4px;">T=0.7 代码采样中位 169.5 · 峰值 187.8 tok/s ✓</div>
+    </div>
+
+    <div class="kpi">
+      <div class="kpi-label">BS=1 Decode 峰值 (No-MTP · S1)</div>
+      <div class="kpi-val mono accent-cyan">70.25 <span style="font-size:15px;font-weight:600">tok/s</span></div>
+      <div class="kpi-sub">vs mlx-lm 23.70: <strong>2.96×</strong> · 不开 MTP 已超 oMLX+MTP (59.2)!</div>
+      <div class="pbar"><span style="width:48.3%;background:linear-gradient(90deg,#0284c7,#38bdf8)"></span></div>
+      <div class="small muted mono" style="margin-top:4px;">理论带宽上限 145.6 tok/s (48.3% 利用率)</div>
+    </div>
+
+    <div class="kpi">
+      <div class="kpi-label">BS=1 Prefill 峰值 (v10 · S2 2K)</div>
+      <div class="kpi-val mono accent-orange">1451.0 <span style="font-size:15px;font-weight:600">tok/s</span></div>
+      <div class="kpi-sub">vs v7 <strong>+52.2%</strong> · vs oMLX 832.1 <strong>+74.4%</strong> · S3 TTFT <strong class="accent-orange">1.96s</strong></div>
+      <div class="pbar"><span style="width:96.9%;background:linear-gradient(90deg,#ea580c,#fb923c)"></span></div>
+      <div class="small muted mono" style="margin-top:4px;">S4 32K 冷启动 1219.7 tok/s (TTFT 74.9s → 26.86s, -48s!)</div>
+    </div>
+
+    <div class="kpi">
+      <div class="kpi-label">数值精度 & 显存安全 (5 Gates)</div>
+      <div class="kpi-val mono accent-purple">5 / 5 <span style="font-size:15px;font-weight:600">PASS</span></div>
+      <div class="kpi-sub">32K NIAH <strong>100% 召回</strong> (cos≥0.999985) · Gate 4 <strong>100% 精确</strong></div>
+      <div class="pbar"><span style="width:100%;background:linear-gradient(90deg,#7c3aed,#a78bfa)"></span></div>
+      <div class="small muted mono" style="margin-top:4px;">RSS 21.71 GB · GPU 24.11 GB / 64 GB · 0 Swapout</div>
+    </div>
+  </section>
+
+  <!-- Charts -->
+  <section class="grid-2">
+    <div class="card">
+      <div class="card-head">
+        <h2>📈 BS=1 Decode 速度演进 (Base → Now)</h2>
+        <div class="legend">
+          <span class="legend-item"><span class="dot" style="background:#38bdf8;margin:0"></span>S1 No-MTP</span>
+          <span class="legend-item"><span class="dot" style="background:#a78bfa;margin:0"></span>S1 MTP</span>
+          <span class="legend-item"><span class="dot" style="background:#34d399;margin:0"></span>S2 MTP</span>
+        </div>
+      </div>
+      <svg viewBox="0 0 640 260" class="chart-svg" role="img" aria-label="BS=1 Decode Speed Progression (tok/s)">
+<line x1="54" y1="208.0" x2="616" y2="208.0" stroke="rgba(148,163,184,0.14)" stroke-width="1"/>
+<text x="46" y="212.0" text-anchor="end" fill="#94a3b8" font-size="11" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">0</text>
+<line x1="54" y1="171.2" x2="616" y2="171.2" stroke="rgba(148,163,184,0.14)" stroke-width="1"/>
+<text x="46" y="175.2" text-anchor="end" fill="#94a3b8" font-size="11" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">36</text>
+<line x1="54" y1="134.4" x2="616" y2="134.4" stroke="rgba(148,163,184,0.14)" stroke-width="1"/>
+<text x="46" y="138.4" text-anchor="end" fill="#94a3b8" font-size="11" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">72</text>
+<line x1="54" y1="97.6" x2="616" y2="97.6" stroke="rgba(148,163,184,0.14)" stroke-width="1"/>
+<text x="46" y="101.6" text-anchor="end" fill="#94a3b8" font-size="11" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">108</text>
+<line x1="54" y1="60.8" x2="616" y2="60.8" stroke="rgba(148,163,184,0.14)" stroke-width="1"/>
+<text x="46" y="64.8" text-anchor="end" fill="#94a3b8" font-size="11" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">144</text>
+<line x1="54" y1="24.0" x2="616" y2="24.0" stroke="rgba(148,163,184,0.14)" stroke-width="1"/>
+<text x="46" y="28.0" text-anchor="end" fill="#94a3b8" font-size="11" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">180</text>
+<line x1="54" y1="147.5" x2="616" y2="147.5" stroke="#f59e0b" stroke-width="1.4" stroke-dasharray="5,4" opacity="0.85"/>
+<text x="60" y="142.5" text-anchor="start" fill="#f59e0b" font-size="10.5" font-weight="600" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">oMLX+MTP 线上基线 59.2</text>
+<line x1="54" y1="99.0" x2="616" y2="99.0" stroke="#10b981" stroke-width="1.4" stroke-dasharray="5,4" opacity="0.85"/>
+<text x="60" y="94.0" text-anchor="start" fill="#10b981" font-size="10.5" font-weight="600" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">原目标 (+80% vs oMLX) 106.6</text>
+<line x1="54" y1="54.7" x2="616" y2="54.7" stroke="#ec4899" stroke-width="1.4" stroke-dasharray="5,4" opacity="0.85"/>
+<text x="60" y="49.7" text-anchor="start" fill="#ec4899" font-size="10.5" font-weight="600" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">DFlash2 阶段目标 150 (code 169.5 / 峰 187.8!)</text>
+<path d="M54.0,183.8 L116.4,179.3 L178.9,157.5 L241.3,144.0 L303.8,146.5 L366.2,147.0 L428.7,140.1 L491.1,137.9 L553.6,136.2 L616.0,137.7" fill="none" stroke="#38bdf8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="54.0" cy="183.8" r="4.5" fill="#0f172a" stroke="#38bdf8" stroke-width="2.4"><title>S1 No-MTP (512→256) @ v0
+mlx-lm: 23.70 tok/s</title></circle>
+<text x="54.0" y="192.8" text-anchor="middle" fill="#38bdf8" font-size="10.5" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">23.7</text>
+<circle cx="116.4" cy="179.3" r="4.5" fill="#0f172a" stroke="#38bdf8" stroke-width="2.4"><title>S1 No-MTP (512→256) @ v1
+Metal: 28.03 tok/s</title></circle>
+<text x="116.4" y="188.3" text-anchor="middle" fill="#38bdf8" font-size="10.5" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">28.0</text>
+<circle cx="178.9" cy="157.5" r="4.5" fill="#0f172a" stroke="#38bdf8" stroke-width="2.4"><title>S1 No-MTP (512→256) @ v2
+Superfused: 49.44 tok/s</title></circle>
+<text x="178.9" y="166.5" text-anchor="middle" fill="#38bdf8" font-size="10.5" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">49.4</text>
+<circle cx="241.3" cy="144.0" r="4.5" fill="#0f172a" stroke="#38bdf8" stroke-width="2.4"><title>S1 No-MTP (512→256) @ v3
+Prepack: 62.60 tok/s</title></circle>
+<text x="241.3" y="153.0" text-anchor="middle" fill="#38bdf8" font-size="10.5" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">62.6</text>
+<circle cx="303.8" cy="146.5" r="4.5" fill="#0f172a" stroke="#38bdf8" stroke-width="2.4"><title>S1 No-MTP (512→256) @ v4
+DSpark: 60.21 tok/s</title></circle>
+<text x="303.8" y="155.5" text-anchor="middle" fill="#38bdf8" font-size="10.5" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">60.2</text>
+<circle cx="366.2" cy="147.0" r="4.5" fill="#0f172a" stroke="#38bdf8" stroke-width="2.4"><title>S1 No-MTP (512→256) @ v5
+Prefill: 59.65 tok/s</title></circle>
+<text x="366.2" y="156.0" text-anchor="middle" fill="#38bdf8" font-size="10.5" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">59.7</text>
+<circle cx="428.7" cy="140.1" r="4.5" fill="#0f172a" stroke="#38bdf8" stroke-width="2.4"><title>S1 No-MTP (512→256) @ v6
+DSpark: 66.44 tok/s</title></circle>
+<text x="428.7" y="149.1" text-anchor="middle" fill="#38bdf8" font-size="10.5" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">66.4</text>
+<circle cx="491.1" cy="137.9" r="4.5" fill="#0f172a" stroke="#38bdf8" stroke-width="2.4"><title>S1 No-MTP (512→256) @ v7
+DFlash2: 68.62 tok/s</title></circle>
+<text x="491.1" y="146.9" text-anchor="middle" fill="#38bdf8" font-size="10.5" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">68.6</text>
+<circle cx="553.6" cy="136.2" r="4.5" fill="#0f172a" stroke="#38bdf8" stroke-width="2.4"><title>S1 No-MTP (512→256) @ v8
+Prefill: 70.25 tok/s</title></circle>
+<text x="553.6" y="145.2" text-anchor="middle" fill="#38bdf8" font-size="10.5" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">70.3</text>
+<circle cx="616.0" cy="137.7" r="4.5" fill="#0f172a" stroke="#38bdf8" stroke-width="2.4"><title>S1 No-MTP (512→256) @ v10
+Final: 68.80 tok/s</title></circle>
+<text x="616.0" y="146.7" text-anchor="middle" fill="#38bdf8" font-size="10.5" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">68.8</text>
+<path d="M303.8,128.6 L366.2,118.6 L428.7,98.7 L491.1,64.5 L553.6,62.3 L616.0,62.5" fill="none" stroke="#a78bfa" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="303.8" cy="128.6" r="4.5" fill="#0f172a" stroke="#a78bfa" stroke-width="2.4"><title>S1 MTP (512→256) @ v4
+DSpark: 77.63 tok/s</title></circle>
+<text x="303.8" y="137.6" text-anchor="middle" fill="#a78bfa" font-size="10.5" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">77.6</text>
+<circle cx="366.2" cy="118.6" r="4.5" fill="#0f172a" stroke="#a78bfa" stroke-width="2.4"><title>S1 MTP (512→256) @ v5
+Prefill: 87.50 tok/s</title></circle>
+<text x="366.2" y="127.6" text-anchor="middle" fill="#a78bfa" font-size="10.5" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">87.5</text>
+<circle cx="428.7" cy="98.7" r="4.5" fill="#0f172a" stroke="#a78bfa" stroke-width="2.4"><title>S1 MTP (512→256) @ v6
+DSpark: 106.89 tok/s</title></circle>
+<text x="428.7" y="107.7" text-anchor="middle" fill="#a78bfa" font-size="10.5" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">106.9</text>
+<circle cx="491.1" cy="64.5" r="4.5" fill="#0f172a" stroke="#a78bfa" stroke-width="2.4"><title>S1 MTP (512→256) @ v7
+DFlash2: 140.36 tok/s</title></circle>
+<text x="491.1" y="73.5" text-anchor="middle" fill="#a78bfa" font-size="10.5" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">140.4</text>
+<circle cx="553.6" cy="62.3" r="4.5" fill="#0f172a" stroke="#a78bfa" stroke-width="2.4"><title>S1 MTP (512→256) @ v8
+Prefill: 142.52 tok/s</title></circle>
+<text x="553.6" y="71.3" text-anchor="middle" fill="#a78bfa" font-size="10.5" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">142.5</text>
+<circle cx="616.0" cy="62.5" r="4.5" fill="#0f172a" stroke="#a78bfa" stroke-width="2.4"><title>S1 MTP (512→256) @ v10
+Final: 142.37 tok/s</title></circle>
+<text x="616.0" y="71.5" text-anchor="middle" fill="#a78bfa" font-size="10.5" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">142.4</text>
+<path d="M303.8,99.0 L366.2,122.6 L428.7,83.7 L491.1,70.9 L553.6,58.9 L616.0,58.6" fill="none" stroke="#34d399" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="303.8" cy="99.0" r="4.5" fill="#0f172a" stroke="#34d399" stroke-width="2.4"><title>S2 MTP (2K→512) @ v4
+DSpark: 106.59 tok/s</title></circle>
+<text x="303.8" y="83.0" text-anchor="middle" fill="#34d399" font-size="10.5" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">106.6</text>
+<circle cx="366.2" cy="122.6" r="4.5" fill="#0f172a" stroke="#34d399" stroke-width="2.4"><title>S2 MTP (2K→512) @ v5
+Prefill: 83.54 tok/s</title></circle>
+<text x="366.2" y="106.6" text-anchor="middle" fill="#34d399" font-size="10.5" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">83.5</text>
+<circle cx="428.7" cy="83.7" r="4.5" fill="#0f172a" stroke="#34d399" stroke-width="2.4"><title>S2 MTP (2K→512) @ v6
+DSpark: 121.63 tok/s</title></circle>
+<text x="428.7" y="67.7" text-anchor="middle" fill="#34d399" font-size="10.5" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">121.6</text>
+<circle cx="491.1" cy="70.9" r="4.5" fill="#0f172a" stroke="#34d399" stroke-width="2.4"><title>S2 MTP (2K→512) @ v7
+DFlash2: 134.15 tok/s</title></circle>
+<text x="491.1" y="54.9" text-anchor="middle" fill="#34d399" font-size="10.5" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">134.2</text>
+<circle cx="553.6" cy="58.9" r="4.5" fill="#0f172a" stroke="#34d399" stroke-width="2.4"><title>S2 MTP (2K→512) @ v8
+Prefill: 145.88 tok/s</title></circle>
+<text x="553.6" y="42.9" text-anchor="middle" fill="#34d399" font-size="10.5" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">145.9</text>
+<circle cx="616.0" cy="58.6" r="4.5" fill="#0f172a" stroke="#34d399" stroke-width="2.4"><title>S2 MTP (2K→512) @ v10
+Final: 146.15 tok/s</title></circle>
+<text x="616.0" y="42.6" text-anchor="middle" fill="#34d399" font-size="10.5" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">146.2</text>
+<text x="54.0" y="226.0" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">v0</text>
+<text x="54.0" y="239.0" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">mlx-lm</text>
+<text x="116.4" y="226.0" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">v1</text>
+<text x="116.4" y="239.0" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">Metal</text>
+<text x="178.9" y="226.0" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">v2</text>
+<text x="178.9" y="239.0" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">Superfused</text>
+<text x="241.3" y="226.0" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">v3</text>
+<text x="241.3" y="239.0" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">Prepack</text>
+<text x="303.8" y="226.0" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">v4</text>
+<text x="303.8" y="239.0" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">DSpark</text>
+<text x="366.2" y="226.0" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">v5</text>
+<text x="366.2" y="239.0" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">Prefill</text>
+<text x="428.7" y="226.0" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">v6</text>
+<text x="428.7" y="239.0" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">DSpark</text>
+<text x="491.1" y="226.0" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">v7</text>
+<text x="491.1" y="239.0" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">DFlash2</text>
+<text x="553.6" y="226.0" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">v8</text>
+<text x="553.6" y="239.0" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">Prefill</text>
+<text x="616.0" y="226.0" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">v10</text>
+<text x="616.0" y="239.0" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">Final</text>
+</svg>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>⚡ BS=1 Prefill 速度演进 (v0 → v10-attn128b)</h2>
+        <div class="legend">
+          <span class="legend-item"><span class="dot" style="background:#fb923c;margin:0"></span>S2 Prefill (2K)</span>
+          <span class="legend-item"><span class="dot" style="background:#38bdf8;margin:0"></span>S1 Prefill (512)</span>
+          <span class="legend-item"><span class="dot" style="background:#f472b6;margin:0"></span>S4 32K Cold</span>
+        </div>
+      </div>
+      <svg viewBox="0 0 640 260" class="chart-svg" role="img" aria-label="BS=1 Prefill Speed Progression (tok/s)">
+<line x1="54" y1="208.0" x2="616" y2="208.0" stroke="rgba(148,163,184,0.14)" stroke-width="1"/>
+<text x="46" y="212.0" text-anchor="end" fill="#94a3b8" font-size="11" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">0</text>
+<line x1="54" y1="171.2" x2="616" y2="171.2" stroke="rgba(148,163,184,0.14)" stroke-width="1"/>
+<text x="46" y="175.2" text-anchor="end" fill="#94a3b8" font-size="11" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">330</text>
+<line x1="54" y1="134.4" x2="616" y2="134.4" stroke="rgba(148,163,184,0.14)" stroke-width="1"/>
+<text x="46" y="138.4" text-anchor="end" fill="#94a3b8" font-size="11" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">660</text>
+<line x1="54" y1="97.6" x2="616" y2="97.6" stroke="rgba(148,163,184,0.14)" stroke-width="1"/>
+<text x="46" y="101.6" text-anchor="end" fill="#94a3b8" font-size="11" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">990</text>
+<line x1="54" y1="60.8" x2="616" y2="60.8" stroke="rgba(148,163,184,0.14)" stroke-width="1"/>
+<text x="46" y="64.8" text-anchor="end" fill="#94a3b8" font-size="11" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">1320</text>
+<line x1="54" y1="24.0" x2="616" y2="24.0" stroke="rgba(148,163,184,0.14)" stroke-width="1"/>
+<text x="46" y="28.0" text-anchor="end" fill="#94a3b8" font-size="11" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">1650</text>
+<line x1="54" y1="115.2" x2="616" y2="115.2" stroke="#f59e0b" stroke-width="1.4" stroke-dasharray="5,4" opacity="0.85"/>
+<text x="60" y="110.2" text-anchor="start" fill="#f59e0b" font-size="10.5" font-weight="600" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">oMLX 线上基线 PP 832.1</text>
+<line x1="54" y1="41.0" x2="616" y2="41.0" stroke="#34d399" stroke-width="1.4" stroke-dasharray="5,4" opacity="0.85"/>
+<text x="60" y="36.0" text-anchor="start" fill="#34d399" font-size="10.5" font-weight="600" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">目标 (+80% vs oMLX) 1,498 (已达 96.9%!)</text>
+<path d="M54.0,130.8 L134.3,181.9 L214.6,112.4 L294.9,103.1 L375.1,101.7 L455.4,71.9 L535.7,46.1 L616.0,46.2" fill="none" stroke="#fb923c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="54.0" cy="130.8" r="4.5" fill="#0f172a" stroke="#fb923c" stroke-width="2.4"><title>S2 Prefill (2K) @ v0
+mlx-lm: 692.00 tok/s</title></circle>
+<text x="54.0" y="115.8" text-anchor="middle" fill="#fb923c" font-size="10.5" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">692.0</text>
+<circle cx="134.3" cy="181.9" r="4.5" fill="#0f172a" stroke="#fb923c" stroke-width="2.4"><title>S2 Prefill (2K) @ v1-v4
+单Token: 234.20 tok/s</title></circle>
+<text x="134.3" y="166.9" text-anchor="middle" fill="#fb923c" font-size="10.5" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">234.2</text>
+<circle cx="214.6" cy="112.4" r="4.5" fill="#0f172a" stroke="#fb923c" stroke-width="2.4"><title>S2 Prefill (2K) @ v5
+3Q-MoE: 857.17 tok/s</title></circle>
+<text x="214.6" y="97.4" text-anchor="middle" fill="#fb923c" font-size="10.5" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">857.2</text>
+<circle cx="294.9" cy="103.1" r="4.5" fill="#0f172a" stroke="#fb923c" stroke-width="2.4"><title>S2 Prefill (2K) @ v6
+Burst: 941.10 tok/s</title></circle>
+<text x="294.9" y="88.1" text-anchor="middle" fill="#fb923c" font-size="10.5" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">941.1</text>
+<circle cx="375.1" cy="101.7" r="4.5" fill="#0f172a" stroke="#fb923c" stroke-width="2.4"><title>S2 Prefill (2K) @ v7
+DFlash2: 953.57 tok/s</title></circle>
+<text x="375.1" y="86.7" text-anchor="middle" fill="#fb923c" font-size="10.5" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">953.6</text>
+<circle cx="455.4" cy="71.9" r="4.5" fill="#0f172a" stroke="#fb923c" stroke-width="2.4"><title>S2 Prefill (2K) @ v8
+Prefill: 1220.06 tok/s</title></circle>
+<text x="455.4" y="56.9" text-anchor="middle" fill="#fb923c" font-size="10.5" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">1220.1</text>
+<circle cx="535.7" cy="46.1" r="4.5" fill="#0f172a" stroke="#fb923c" stroke-width="2.4"><title>S2 Prefill (2K) @ v9
+trim3: 1451.73 tok/s</title></circle>
+<text x="535.7" y="31.1" text-anchor="middle" fill="#fb923c" font-size="10.5" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">1451.7</text>
+<circle cx="616.0" cy="46.2" r="4.5" fill="#0f172a" stroke="#fb923c" stroke-width="2.4"><title>S2 Prefill (2K) @ v10
+Attn128b: 1451.03 tok/s</title></circle>
+<text x="616.0" y="31.2" text-anchor="middle" fill="#fb923c" font-size="10.5" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">1451.0</text>
+<path d="M54.0,138.4 L134.3,180.9 L214.6,124.7 L294.9,115.1 L375.1,113.7 L455.4,85.5 L535.7,68.8 L616.0,69.7" fill="none" stroke="#38bdf8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="54.0" cy="138.4" r="4.5" fill="#0f172a" stroke="#38bdf8" stroke-width="2.4"><title>S1 Prefill (512) @ v0
+mlx-lm: 623.80 tok/s</title></circle>
+<circle cx="134.3" cy="180.9" r="4.5" fill="#0f172a" stroke="#38bdf8" stroke-width="2.4"><title>S1 Prefill (512) @ v1-v4
+单Token: 242.80 tok/s</title></circle>
+<circle cx="214.6" cy="124.7" r="4.5" fill="#0f172a" stroke="#38bdf8" stroke-width="2.4"><title>S1 Prefill (512) @ v5
+3Q-MoE: 747.23 tok/s</title></circle>
+<circle cx="294.9" cy="115.1" r="4.5" fill="#0f172a" stroke="#38bdf8" stroke-width="2.4"><title>S1 Prefill (512) @ v6
+Burst: 832.81 tok/s</title></circle>
+<circle cx="375.1" cy="113.7" r="4.5" fill="#0f172a" stroke="#38bdf8" stroke-width="2.4"><title>S1 Prefill (512) @ v7
+DFlash2: 845.48 tok/s</title></circle>
+<circle cx="455.4" cy="85.5" r="4.5" fill="#0f172a" stroke="#38bdf8" stroke-width="2.4"><title>S1 Prefill (512) @ v8
+Prefill: 1098.34 tok/s</title></circle>
+<circle cx="535.7" cy="68.8" r="4.5" fill="#0f172a" stroke="#38bdf8" stroke-width="2.4"><title>S1 Prefill (512) @ v9
+trim3: 1248.60 tok/s</title></circle>
+<circle cx="616.0" cy="69.7" r="4.5" fill="#0f172a" stroke="#38bdf8" stroke-width="2.4"><title>S1 Prefill (512) @ v10
+Attn128b: 1239.74 tok/s</title></circle>
+<path d="M54.0,159.2 L214.6,131.7 L294.9,120.9 L375.1,119.7 L455.4,93.0 L535.7,73.2 L616.0,72.0" fill="none" stroke="#f472b6" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4,3"/>
+<circle cx="54.0" cy="159.2" r="4.5" fill="#0f172a" stroke="#f472b6" stroke-width="2.4"><title>S4 32K Cold Prefill @ v0
+mlx-lm: 437.50 tok/s</title></circle>
+<text x="54.0" y="168.2" text-anchor="middle" fill="#f472b6" font-size="10.5" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">437.5</text>
+<circle cx="214.6" cy="131.7" r="4.5" fill="#0f172a" stroke="#f472b6" stroke-width="2.4"><title>S4 32K Cold Prefill @ v5
+3Q-MoE: 684.49 tok/s</title></circle>
+<text x="214.6" y="140.7" text-anchor="middle" fill="#f472b6" font-size="10.5" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">684.5</text>
+<circle cx="294.9" cy="120.9" r="4.5" fill="#0f172a" stroke="#f472b6" stroke-width="2.4"><title>S4 32K Cold Prefill @ v6
+Burst: 781.30 tok/s</title></circle>
+<text x="294.9" y="129.9" text-anchor="middle" fill="#f472b6" font-size="10.5" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">781.3</text>
+<circle cx="375.1" cy="119.7" r="4.5" fill="#0f172a" stroke="#f472b6" stroke-width="2.4"><title>S4 32K Cold Prefill @ v7
+DFlash2: 792.19 tok/s</title></circle>
+<text x="375.1" y="128.7" text-anchor="middle" fill="#f472b6" font-size="10.5" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">792.2</text>
+<circle cx="455.4" cy="93.0" r="4.5" fill="#0f172a" stroke="#f472b6" stroke-width="2.4"><title>S4 32K Cold Prefill @ v8
+Prefill: 1031.62 tok/s</title></circle>
+<text x="455.4" y="102.0" text-anchor="middle" fill="#f472b6" font-size="10.5" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">1031.6</text>
+<circle cx="535.7" cy="73.2" r="4.5" fill="#0f172a" stroke="#f472b6" stroke-width="2.4"><title>S4 32K Cold Prefill @ v9
+trim3: 1208.38 tok/s</title></circle>
+<text x="535.7" y="82.2" text-anchor="middle" fill="#f472b6" font-size="10.5" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">1208.4</text>
+<circle cx="616.0" cy="72.0" r="4.5" fill="#0f172a" stroke="#f472b6" stroke-width="2.4"><title>S4 32K Cold Prefill @ v10
+Attn128b: 1219.73 tok/s</title></circle>
+<text x="616.0" y="81.0" text-anchor="middle" fill="#f472b6" font-size="10.5" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">1219.7</text>
+<text x="54.0" y="226.0" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">v0</text>
+<text x="54.0" y="239.0" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">mlx-lm</text>
+<text x="134.3" y="226.0" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">v1-v4</text>
+<text x="134.3" y="239.0" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">单Token</text>
+<text x="214.6" y="226.0" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">v5</text>
+<text x="214.6" y="239.0" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">3Q-MoE</text>
+<text x="294.9" y="226.0" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">v6</text>
+<text x="294.9" y="239.0" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">Burst</text>
+<text x="375.1" y="226.0" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">v7</text>
+<text x="375.1" y="239.0" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">DFlash2</text>
+<text x="455.4" y="226.0" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">v8</text>
+<text x="455.4" y="239.0" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">Prefill</text>
+<text x="535.7" y="226.0" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">v9</text>
+<text x="535.7" y="239.0" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">trim3</text>
+<text x="616.0" y="226.0" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">v10</text>
+<text x="616.0" y="239.0" text-anchor="middle" fill="#cbd5e1" font-size="10.5" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">Attn128b</text>
+</svg>
+    </div>
+  </section>
+
+  <!-- BS=1 S1-S4 Scenario Table -->
+  <section class="card">
+    <div class="card-head">
+      <h2>🎯 BS=1 全场景对比 (S1 / S2 / S3 / S4)</h2>
+      <span class="small muted">左→右: v0-baseline (mlx-lm) → v7-dflash2 → v10-attn128b (最新实测)</span>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>BS=1 评测场景</th>
+            <th class="num">v0 Decode</th>
+            <th class="num">v0 Prefill</th>
+            <th class="num">v7-dflash2 Decode</th>
+            <th class="num">v7-dflash2 Prefill</th>
+            <th class="num">v10-attn128b Decode</th>
+            <th class="num">v10-attn128b Prefill</th>
+          </tr>
+        </thead>
+        <tbody>
+          
+        <tr>
+          <td><strong>S1 短上下文 (BS=1)</strong><div class="mono muted small">512 → 256</div></td>
+          <td class="num">23.70 tok/s</td>
+          <td class="num">623.8 tok/s<div class="muted small">TTFT 821ms</div></td>
+          <td class="num">68.62<br><span class='accent-purple'>MTP 140.36</span> <span class='muted'>(acc=3.68)</span></td>
+          <td class="num">845.5 tok/s<div class="muted small">TTFT 606ms</div></td>
+          <td class="num">68.80<br><strong class='accent-green'>MTP 142.37</strong> <span class='muted'>(acc=3.74)</span> <span class="mini-badge badge-green">6.01×</span></td>
+          <td class="num"><strong>1239.7 tok/s</strong> <span class="mini-badge badge-green">+46.6% vs v7</span><div class="muted small">TTFT 413ms  <span class="mini-badge badge-green">1.99×</span> vs v0</div></td>
+        </tr>
+        <tr>
+          <td><strong>S2 代码/多Token (BS=1)</strong><div class="mono muted small">2048 → 512</div></td>
+          <td class="num">23.53 tok/s</td>
+          <td class="num">692.0 tok/s<div class="muted small">TTFT 2.96s</div></td>
+          <td class="num">67.20<br><span class='accent-purple'>MTP 134.15</span> <span class='muted'>(acc=3.75)</span></td>
+          <td class="num">953.6 tok/s<div class="muted small">TTFT 2.15s</div></td>
+          <td class="num">68.68<br><strong class='accent-green'>MTP 146.15</strong> <span class='muted'>(acc=3.90)</span> <span class="mini-badge badge-green">6.21×</span></td>
+          <td class="num"><strong>1451.0 tok/s</strong> <span class="mini-badge badge-green">+52.2% vs v7</span><div class="muted small">TTFT 1.41s  <span class="mini-badge badge-green">2.10×</span> vs v0</div></td>
+        </tr>
+        <tr>
+          <td><strong>S3 32K前缀缓存+2K增量 (BS=1)</strong><div class="mono muted small">32K+2K → 256</div></td>
+          <td class="num">21.79 tok/s</td>
+          <td class="num">515.8 tok/s<div class="muted small">TTFT 3.97s</div></td>
+          <td class="num">58.73<br><span class='accent-purple'>MTP 89.08</span> <span class='muted'>(acc=2.48)</span></td>
+          <td class="num">683.8 tok/s<div class="muted small">TTFT 3.00s</div></td>
+          <td class="num">60.32<br><strong class='accent-green'>MTP 94.55</strong> <span class='muted'>(acc=2.43)</span> <span class="mini-badge badge-green">4.34×</span></td>
+          <td class="num"><strong>1045.1 tok/s</strong> <span class="mini-badge badge-green">+52.8% vs v7</span><div class="muted small">TTFT 1.96s  <span class="mini-badge badge-green">2.03×</span> vs v0</div></td>
+        </tr>
+        <tr>
+          <td><strong>S4 32K冷启动Prefill (BS=1)</strong><div class="mono muted small">32K → 32</div></td>
+          <td class="num">5.00 tok/s</td>
+          <td class="num">437.5 tok/s<div class="muted small">TTFT 74.89s</div></td>
+          <td class="num">53.13</td>
+          <td class="num">792.2 tok/s<div class="muted small">TTFT 41.36s</div></td>
+          <td class="num">59.89 <span class="mini-badge badge-green">11.98×</span></td>
+          <td class="num"><strong>1219.7 tok/s</strong> <span class="mini-badge badge-green">+54.0% vs v7</span><div class="muted small">TTFT 26.86s  <span class="mini-badge badge-green">2.79×</span> vs v0</div></td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="roofline-strip">
+      <div class="rf-box">
+        <div class="small muted">BS=1 每 Token 有效权重读取 (48 Visit)</div>
+        <div class="mono" style="font-size:15px;font-weight:700;margin-top:2px;">5.496 GB / tok</div>
+        <div class="small muted">Attn BF16 2.59GB · MoE NVFP4 1.58GB · LM Head 0.93GB · MXFP8 0.26GB</div>
+      </div>
+      <div class="rf-box">
+        <div class="small muted">M2 Ultra 800 GB/s 物理 Roofline</div>
+        <div class="mono accent-cyan" style="font-size:15px;font-weight:700;margin-top:2px;">No-MTP 145.6 · MTP 200–280 tok/s</div>
+        <div class="small muted">实用带宽 @650 GB/s: No-MTP 118.3 tok/s (当前已达 53% 实用上限)</div>
+      </div>
+      <div class="rf-box">
+        <div class="small muted">v9–v10 终极突破 (Apple8 物理极限达成)</div>
+        <div class="mono accent-orange" style="font-size:14px;font-weight:700;margin-top:2px;">QKV 17.7T · MoE 15.8T / 20.4T 实测峰值</div>
+        <div class="small muted">S2 PP 1,451 (+74.4% vs oMLX) · S3 TTFT 1.96s · S4 26.86s · GPU 仅 24.1 GB (0 额外显存)</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Prefill Stage Breakdown -->
+  <section class="card">
+    <div class="card-head">
+      <h2>🔬 Prefill 逐阶段耗时拆解 (v7-dflash2 → v8-prefill · M=1024 Chunk)</h2>
+      <span class="small mono muted">
+        @0K: 1,114.7 ms (918.6 tok/s) → <strong class="accent-green">829.8 ms (1,234.1 tok/s, +34.3%)</strong> · @32K: 1,507.5 ms → <strong class="accent-green">1,136.7 ms (900.9 tok/s, +32.6%)</strong> · gpu_sum0=830.2 ms (0.0 ms CPU 气泡!)
+      </span>
+    </div>
+    <div class="stacked-bar"><div class="seg" style="width:38.50%;background:#f97316" title="MoE W13 NVFP4 (44层): 319.5 ms (38.5%)"></div><div class="seg" style="width:18.40%;background:#fb923c" title="MoE W2 NVFP4 (44层 · TG=128 C[4][4]): 152.7 ms (18.4%)"></div><div class="seg" style="width:16.33%;background:#38bdf8" title="QKV+Gate+K+V 单发融合 FP16 (48层): 135.5 ms (16.3%)"></div><div class="seg" style="width:7.46%;background:#a78bfa" title="SWA Banded FlashAttn GQA-3 (40层): 61.9 ms (7.5%)"></div><div class="seg" style="width:5.75%;background:#0ea5e9" title="O-Proj 32×64 Wave-Optimal FP16 (48层): 47.7 ms (5.7%)"></div><div class="seg" style="width:5.01%;background:#eab308" title="MoE MXFP8 Shifted FP16-MMA (4层): 41.6 ms (5.0%)"></div><div class="seg" style="width:2.46%;background:#34d399" title="MessageGate 并发 3× (24层): 20.4 ms (2.5%)"></div><div class="seg" style="width:1.35%;background:#94a3b8" title="DepthAttn + TG=576 寄存器常驻 Norm: 11.2 ms (1.3%)"></div><div class="seg" style="width:1.33%;background:#2dd4bf" title="KV+sConv+QRel 硬件 MMA (48层): 11.0 ms (1.3%)"></div></div>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>算子阶段 (48 Visits · M=1024 @0K)</th>
+            <th class="num">v7-dflash2</th>
+            <th class="num">v8-prefill</th>
+            <th class="num">v8 占比</th>
+            <th class="num">收益 (v8 vs v7)</th>
+          </tr>
+        </thead>
+        <tbody>
+          
+        <tr>
+          <td><span class="dot" style="background:#f97316"></span><strong>MoE W13 NVFP4 (44层)</strong> <span class="mono muted">w13_nv44</span></td>
+          <td class="num">403.9 ms</td>
+          <td class="num"><strong>319.5 ms</strong></td>
+          <td class="num">38.5%</td>
+          <td class="num"><span class="good">-84.4 ms (-21%)</span></td>
+        </tr>
+        <tr>
+          <td><span class="dot" style="background:#fb923c"></span><strong>MoE W2 NVFP4 (44层 · TG=128 C[4][4])</strong> <span class="mono muted">w2_nv44</span></td>
+          <td class="num">197.2 ms</td>
+          <td class="num"><strong>152.7 ms</strong></td>
+          <td class="num">18.4%</td>
+          <td class="num"><span class="good">-44.5 ms (-23%)</span></td>
+        </tr>
+        <tr>
+          <td><span class="dot" style="background:#38bdf8"></span><strong>QKV+Gate+K+V 单发融合 FP16 (48层)</strong> <span class="mono muted">qkv48</span></td>
+          <td class="num">162.3 ms</td>
+          <td class="num"><strong>135.5 ms</strong></td>
+          <td class="num">16.3%</td>
+          <td class="num"><span class="good">-26.8 ms (-17%)</span></td>
+        </tr>
+        <tr>
+          <td><span class="dot" style="background:#a78bfa"></span><strong>SWA Banded FlashAttn GQA-3 (40层)</strong> <span class="mono muted">attn_swa40</span></td>
+          <td class="num">68.8 ms</td>
+          <td class="num"><strong>61.9 ms</strong></td>
+          <td class="num">7.5%</td>
+          <td class="num"><span class="good">-6.9 ms (-10%)</span></td>
+        </tr>
+        <tr>
+          <td><span class="dot" style="background:#0ea5e9"></span><strong>O-Proj 32×64 Wave-Optimal FP16 (48层)</strong> <span class="mono muted">o_proj48</span></td>
+          <td class="num">60.4 ms</td>
+          <td class="num"><strong>47.7 ms</strong></td>
+          <td class="num">5.7%</td>
+          <td class="num"><span class="good">-12.7 ms (-21%)</span></td>
+        </tr>
+        <tr>
+          <td><span class="dot" style="background:#eab308"></span><strong>MoE MXFP8 Shifted FP16-MMA (4层)</strong> <span class="mono muted">mx4</span></td>
+          <td class="num">54.5 ms</td>
+          <td class="num"><strong>41.6 ms</strong></td>
+          <td class="num">5.0%</td>
+          <td class="num"><span class="good">-12.9 ms (-24%)</span></td>
+        </tr>
+        <tr>
+          <td><span class="dot" style="background:#34d399"></span><strong>MessageGate 并发 3× (24层)</strong> <span class="mono muted">msg24</span></td>
+          <td class="num">32.9 ms</td>
+          <td class="num"><strong>20.4 ms</strong></td>
+          <td class="num">2.5%</td>
+          <td class="num"><span class="good">-12.5 ms (-38%)</span></td>
+        </tr>
+        <tr>
+          <td><span class="dot" style="background:#94a3b8"></span><strong>DepthAttn + TG=576 寄存器常驻 Norm</strong> <span class="mono muted">entry_depth</span></td>
+          <td class="num">17.5 ms</td>
+          <td class="num"><strong>11.2 ms</strong></td>
+          <td class="num">1.3%</td>
+          <td class="num"><span class="good">-6.3 ms (-36%)</span></td>
+        </tr>
+        <tr>
+          <td><span class="dot" style="background:#2dd4bf"></span><strong>KV+sConv+QRel 硬件 MMA (48层)</strong> <span class="mono muted">kvqrel48</span></td>
+          <td class="num">26.7 ms</td>
+          <td class="num"><strong>11.0 ms</strong></td>
+          <td class="num">1.3%</td>
+          <td class="num"><span class="good">-15.7 ms (-59%)</span></td>
+        </tr>
+        <tr>
+          <td><span class="dot" style="background:#c084fc"></span><strong>Global FlashAttn (@0K; @32K: 381.5→315.0ms!)</strong> <span class="mono muted">attn_glob8</span></td>
+          <td class="num">8.9 ms</td>
+          <td class="num"><strong>8.1 ms</strong></td>
+          <td class="num">1.0%</td>
+          <td class="num"><span class="good">-0.8 ms (-9%)</span></td>
+        </tr>
+        <tr>
+          <td><span class="dot" style="background:#818cf8"></span><strong>Router + 4-Queue DP MoE Sort (48层)</strong> <span class="mono muted">rtr_sort48</span></td>
+          <td class="num">7.7 ms</td>
+          <td class="num"><strong>7.8 ms</strong></td>
+          <td class="num">0.9%</td>
+          <td class="num"><span class="muted">~0 ms</span></td>
+        </tr>
+        <tr>
+          <td><span class="dot" style="background:#f472b6"></span><strong>DFlash 2 Prefill Q8 GEMM (64×64)</strong> <span class="mono muted">df2_ctx</span></td>
+          <td class="num">8.4 ms</td>
+          <td class="num"><strong>7.0 ms</strong></td>
+          <td class="num">0.8%</td>
+          <td class="num"><span class="good">-1.4 ms (-17%)</span></td>
+        </tr>
+        <tr>
+          <td><span class="dot" style="background:#64748b"></span><strong>MoE+SConv+Residual 零DRAM融合归约</strong> <span class="mono muted">moe_red48</span></td>
+          <td class="num">2.7 ms</td>
+          <td class="num"><strong>3.9 ms</strong></td>
+          <td class="num">0.5%</td>
+          <td class="num"><span class="warn">+1.2 ms</span></td>
+        </tr>
+        <tr>
+          <td><span class="dot" style="background:#475569"></span><strong>Post sConv (96次)</strong> <span class="mono muted">postsconv96</span></td>
+          <td class="num">3.9 ms</td>
+          <td class="num"><strong>2.0 ms</strong></td>
+          <td class="num">0.2%</td>
+          <td class="num"><span class="good">-1.9 ms (-49%)</span></td>
+        </tr>
+        <tr>
+          <td><span class="dot" style="background:#ef4444"></span><strong>CPU/CommandBuffer 派发气泡 (wall - gpu_sum)</strong> <span class="mono muted">cpu_bubble</span></td>
+          <td class="num">59.1 ms</td>
+          <td class="num"><strong>0.0 ms</strong></td>
+          <td class="num">0.0%</td>
+          <td class="num"><span class="good">-59.1 ms (-100%)</span></td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Timeline & Live Thread Activity -->
+  <section class="grid-2">
+    <div class="card">
+      <div class="card-head">
+        <h2>🧭 从 Base 到现在的演进路线 (E0 → E10)</h2>
+      </div>
+      <div class="timeline">
+        
+        <div class="tl-item done">
+          <div class="tl-marker"></div>
+          <div class="tl-card">
+            <div class="tl-head">
+              <span class="tl-id">E0</span>
+              <span class="pill pill-done">v0-baseline</span>
+              <span class="tl-title">官方 mlx-lm PR #2086 基线 &amp; 锁定评测</span>
+            </div>
+            <div class="tl-metrics">
+              <span><strong>BS=1 Decode:</strong> <span class="mono accent-cyan">23.70 tok/s (S1) / 5.00 (S4 32K)</span></span>
+              <span><strong>BS=1 Prefill:</strong> <span class="mono accent-orange">623.8 (S1) / 437.5 tok/s (S4 触发 Swap!)</span></span>
+            </div>
+            <p class="tl-desc">建立不可篡改的 eval/CHECKSUM.txt 与 5 道正确性 Gate；S4 32K 冷启动触发大量内存交换 (Swapout 1.51M, TTFT 74.9s)。</p>
+          </div>
+        </div>
+        <div class="tl-item done">
+          <div class="tl-marker"></div>
+          <div class="tl-card">
+            <div class="tl-head">
+              <span class="tl-id">E1</span>
+              <span class="pill pill-done">v1-metal-base</span>
+              <span class="tl-title">纯 C++/Obj-C++/Metal 48-Visit 原生引擎落地</span>
+            </div>
+            <div class="tl-metrics">
+              <span><strong>BS=1 Decode:</strong> <span class="mono accent-cyan">28.03 tok/s (+18.3% vs mlx-lm)</span></span>
+              <span><strong>BS=1 Prefill:</strong> <span class="mono accent-orange">207.9 tok/s (逐 Token 循环，尚未批处理)</span></span>
+            </div>
+            <p class="tl-desc">单 CommandBuffer 执行、零 Barrier FlashAttn Decode、原生 Hybrid Prefix Cache；0 Swap，仅占 20.8 GB 显存，打通架构底座。</p>
+          </div>
+        </div>
+        <div class="tl-item done">
+          <div class="tl-marker"></div>
+          <div class="tl-card">
+            <div class="tl-head">
+              <span class="tl-id">E2</span>
+              <span class="pill pill-done">v2-superfused</span>
+              <span class="tl-title">Kernel 超级融合 + 128-bit bf8 向量化</span>
+            </div>
+            <div class="tl-metrics">
+              <span><strong>BS=1 Decode:</strong> <span class="mono accent-cyan">49.44 tok/s (+108.6% vs mlx-lm)</span></span>
+              <span><strong>BS=1 Prefill:</strong> <span class="mono accent-orange">213.6 tok/s</span></span>
+            </div>
+            <p class="tl-desc">合并 528 次 MessageGate 调度 (3× 批处理预打包)，RMSNorm 融合进 QKV/Router，128-bit bf8 GEMV 让 attn_proj 飙至 818.8 GB/s，Fast FlashAttn 从 9.14ms 压至 0.87ms。</p>
+          </div>
+        </div>
+        <div class="tl-item done">
+          <div class="tl-marker"></div>
+          <div class="tl-card">
+            <div class="tl-head">
+              <span class="tl-id">E3</span>
+              <span class="pill pill-done">v3-prepack-bw</span>
+              <span class="tl-title">无损位预打包 NVFP4/MXFP8 + 零查表位运算解码</span>
+            </div>
+            <div class="tl-metrics">
+              <span><strong>BS=1 Decode:</strong> <span class="mono accent-cyan">62.60 tok/s No-MTP (+164.1% vs mlx-lm)</span></span>
+              <span><strong>BS=1 Prefill:</strong> <span class="mono accent-orange">256.0 tok/s</span></span>
+            </div>
+            <p class="tl-desc">加载时无损重排 NVFP4/MXFP8，Apple8 FP16 次正规数位运算零 LUT/零分支解码，1152-TG uint4 MoE。<strong>不开 MTP 就已经超过线上开了 MTP 的 oMLX (59.2 tok/s)！</strong></p>
+          </div>
+        </div>
+        <div class="tl-item done">
+          <div class="tl-marker"></div>
+          <div class="tl-card">
+            <div class="tl-head">
+              <span class="tl-id">E4</span>
+              <span class="pill pill-done">v4-mtp-dspark</span>
+              <span class="tl-title">2-Queue 间接调度 MoE + 原生 Metal DSpark MTP</span>
+            </div>
+            <div class="tl-metrics">
+              <span><strong>BS=1 Decode:</strong> <span class="mono accent-cyan">77.63 (S1 MTP) / 106.59 tok/s (S2 MTP, acc=3.50)</span></span>
+              <span><strong>BS=1 Prefill:</strong> <span class="mono accent-orange">242.8 (S1) / 234.2 tok/s (S2)</span></span>
+            </div>
+            <p class="tl-desc">8-row 缓存行平铺 + 2-Queue (q1/q4) 零 TG-Mem MoE；原生 Metal 实现 3 层 DSpark 草稿头与 Affine-Q4 筛选头；Gate 4 100% 比特级一致，<strong>S2 Decode 达成 ≥106.6 tok/s 目标 (+80.1% vs oMLX)！</strong></p>
+          </div>
+        </div>
+        <div class="tl-item done">
+          <div class="tl-marker"></div>
+          <div class="tl-card">
+            <div class="tl-head">
+              <span class="tl-id">E5</span>
+              <span class="pill pill-done">v5-prefill-prefix</span>
+              <span class="tl-title">真批处理 Prefill (MMA) + FlashAttn Prefill + 3-Queue MoE Grouped GEMM</span>
+            </div>
+            <div class="tl-metrics">
+              <span><strong>BS=1 Decode:</strong> <span class="mono accent-cyan">S1 MTP 87.50 / S2 MTP 83.54 tok/s</span></span>
+              <span><strong>BS=1 Prefill:</strong> <span class="mono accent-orange">S1 747.2 / S2 857.2 / S4 32K 684.5 tok/s (3.66× Prefill!)</span></span>
+            </div>
+            <p class="tl-desc">攻克全部数值微差（scoped no-FMA、k_origin 瓦片对齐、分片 CB 防 macOS Watchdog），<strong>5/5 锁定 Gate 全部通过 (32K cos=1.000000)</strong>；3-Queue (BM64/BM32/BM16) 零 tg.Cs 精确 BF16 MoE Grouped GEMM。</p>
+          </div>
+        </div>
+        <div class="tl-item done">
+          <div class="tl-marker"></div>
+          <div class="tl-card">
+            <div class="tl-head">
+              <span class="tl-id">E6</span>
+              <span class="pill pill-done">v6-final</span>
+              <span class="tl-title">DSpark 收官版：4-Queue LPT MoE + Host-GPU 流水线 + 并发 Prefill Burst</span>
+            </div>
+            <div class="tl-metrics">
+              <span><strong>BS=1 Decode:</strong> <span class="mono accent-cyan">S1 MTP 106.89 / S2 MTP 121.63 / S3 MTP 83.47 tok/s (No-MTP 66.44)</span></span>
+              <span><strong>BS=1 Prefill:</strong> <span class="mono accent-orange">S1 832.8 / S2 941.1 / S4 32K 781.3 tok/s</span></span>
+            </div>
+            <p class="tl-desc">5/5 锁定 Gate 全部 PASS (`cos=1.000000`, `first_diff=-1`)，0 swapout，较线上 oMLX 提速 +105.5%，并打包流式 CLI 与 OpenAI 兼容服务端。</p>
+          </div>
+        </div>
+        <div class="tl-item done">
+          <div class="tl-marker"></div>
+          <div class="tl-card">
+            <div class="tl-head">
+              <span class="tl-id">E7</span>
+              <span class="pill pill-done">v7-dflash2</span>
+              <span class="tl-title">原生 Metal DFlash 2 块扩散草稿器 + 精确 Leviathan 采样</span>
+            </div>
+            <div class="tl-metrics">
+              <span><strong>BS=1 Decode:</strong> <span class="mono accent-cyan">S1 MTP 140.36 / S2 MTP 134.15 / S3 MTP 89.08 tok/s (No-MTP 68.62)</span></span>
+              <span><strong>BS=1 Prefill:</strong> <span class="mono accent-orange">S1 845.5 / S2 953.6 / S4 32K 792.2 tok/s</span></span>
+            </div>
+            <p class="tl-desc">手写原生 Metal `src/kernels/dflash2.metal`（5 层 SWA + 2-tap 动态卷积 + Top-16 路径选择器，草稿耗时 2.75 ms）与精确 temp/top_p Leviathan 拒绝采样，Gate 4 100% 比特精确，5/5 Gate 全通过。</p>
+          </div>
+        </div>
+        <div class="tl-item done">
+          <div class="tl-marker"></div>
+          <div class="tl-card">
+            <div class="tl-head">
+              <span class="tl-id">E8</span>
+              <span class="pill pill-done">v8-prefill</span>
+              <span class="tl-title">Apple8 Prefill Megakernels：+28–31% Prefill 暴涨且零 Decode 回退</span>
+            </div>
+            <div class="tl-metrics">
+              <span><strong>BS=1 Decode:</strong> <span class="mono accent-cyan">S1 MTP 142.52 / S2 MTP 145.88 / S3 MTP 94.54 tok/s</span></span>
+              <span><strong>BS=1 Prefill:</strong> <span class="mono accent-orange">S1 1098.3 (+29.9%) / S2 1220.1 (+28.0%) / S3 885.7 (TTFT 2.31s) / S4 32K 1031.6 (+30.2%)</span></span>
+            </div>
+            <p class="tl-desc">单发纯 FP16 QKV+Gate+K+V 融合 Scatter + Shifted FP16-MMA NVFP4/MXFP8 MoE + 4-Queue 最优 DP MoE 分块 {64,32,16,8} + 2-Pass Far/Near FlashAttn + 零 DRAM MoE/SConv 融合归约，M=1024 Chunk 压至 829.8 ms (1,234.1 tok/s, 0.0 ms CPU 气泡)。</p>
+          </div>
+        </div>
+        <div class="tl-item done">
+          <div class="tl-marker"></div>
+          <div class="tl-card">
+            <div class="tl-head">
+              <span class="tl-id">E9</span>
+              <span class="pill pill-done">v9-prefill</span>
+              <span class="tl-title">零显存 trim3 寄存器瘦身内核 (+44% Occupancy) + chunk=2048 + MTLResidencySet</span>
+            </div>
+            <div class="tl-metrics">
+              <span><strong>BS=1 Decode:</strong> <span class="mono accent-cyan">S1 MTP 142.46 / S2 MTP 146.07 / S3 MTP 94.55 tok/s</span></span>
+              <span><strong>BS=1 Prefill:</strong> <span class="mono accent-orange">S1 1248.6 (+13.7%) / S2 1451.7 (+19.0%, +74.5% vs oMLX!) / S3 1,028.0 (TTFT 1.99s!) / S4 32K 1208.4 (TTFT 27.12s)</span></span>
+            </div>
+            <p class="tl-desc">果断放弃 +21 GB 的 FP16 Core 镜像，靠零显存 <strong>trim3 寄存器瘦身 (`maxTG 576→832`) + 3KB 常量 LUT + 软件预取</strong>把 NVFP4/MXFP8 MoE 干到 <strong>15.44–15.80 TFLOPS</strong>（反杀 21 GB 镜像！），QKV/O-Proj 打到 <strong>17.66 / 16.76 TFLOPS (86.6% 硅片 MMA 峰值!)</strong>；RSS 反而比 v8 降 <code>-1.19 GB</code>（<code>21.71 GB</code>），<code>MTLResidencySet</code> 根治长 prefill 后 decode 第 1 token 驱逐卡顿。</p>
+          </div>
+        </div>
+        <div class="tl-item done">
+          <div class="tl-marker"></div>
+          <div class="tl-card">
+            <div class="tl-head">
+              <span class="tl-id">E10</span>
+              <span class="pill pill-done">v10-attn128b</span>
+              <span class="tl-title">0-ULP 展开 128-bit K/V 访存 (32K Far-Attn -30.5ms) + Apple8 硅片混合精度定论</span>
+            </div>
+            <div class="tl-metrics">
+              <span><strong>BS=1 Decode:</strong> <span class="mono accent-cyan">S1 MTP 142.37 / S2 MTP 146.15 / S3 MTP 94.55 tok/s (T=0.7 code 169.5, 峰 187.8!)</span></span>
+              <span><strong>BS=1 Prefill:</strong> <span class="mono accent-orange">S1 1239.7 / S2 1451.0 (+74.4% vs oMLX) / S3 1045.1 (TTFT 1,960 ms!) / S4 32K 1219.7 (TTFT 26.86s, 2.79× vs mlx-lm!)</span></span>
+            </div>
+            <p class="tl-desc">裸硅片实测证实 Apple8 `simdgroup_half8x8` 与 `float8x8` 同速 (`20.1 vs 20.4 TFLOPS`)，排除混合精度 MMA 伪增益；在 <code>flash_attn_prefill_far_1h</code> 落地 <strong>0-ULP 比特精确 128-bit `uint4` K/V 展开访存</strong>，32K 全局注意力再砍 <code>-30.5 ms</code>（<code>S3 TTFT 1,959.6 ms</code>、<code>S4 26.86 s</code>，0 B 额外显存，GPU <code>24.11 GB</code> / <code>swapout=+0</code>，5/5 不可变门禁比特级 PASS）。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <div class="card-head">
+          <h2>🎬 3-Way Real-Time Speed Showdown (37.4s)</h2>
+          <a class="small accent-cyan" style="text-decoration:none" href="./demo.html">Full-screen player ↗</a>
+        </div>
+        <video controls playsinline preload="metadata" poster="./assets/comparison_poster.png"
+               style="width:100%;border-radius:10px;border:1px solid var(--border);background:#020617;display:block;">
+          <source src="./assets/inkling_3way_comparison.mp4" type="video/mp4" />
+        </video>
+        <div class="small muted" style="margin-top:10px;display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;">
+          <span>Official MLX: <strong class="mono">25.0 tok/s</strong> (33.08s)</span>
+          <span>oMLX + DSpark: <strong class="mono accent-cyan">79.8 tok/s</strong> (11.03s)</span>
+          <span>Custom Metal + DFlash 2: <strong class="mono accent-green">177.7 tok/s</strong> (4.96s · 7.12×)</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>🎲 Stochastic Sampling (T=0.7, top_p=0.95)</h2>
+          <span class="small mono muted">Lossless Leviathan Verification · 3 Seeds</span>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Workload</th>
+                <th class="num">No-MTP</th>
+                <th class="num">DFlash 2 (Med / Peak)</th>
+                <th class="num">Mean Acc</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Code (<code>mtp_code</code>)</strong></td>
+                <td class="num">70.87 tok/s</td>
+                <td class="num"><strong class="accent-green">169.53</strong> / 187.82 tok/s</td>
+                <td class="num">5.01</td>
+              </tr>
+              <tr>
+                <td><strong>S1 (512 tok)</strong></td>
+                <td class="num">69.51 tok/s</td>
+                <td class="num"><strong class="accent-green">131.34</strong> / 144.12 tok/s</td>
+                <td class="num">3.76</td>
+              </tr>
+              <tr>
+                <td><strong>S2 (2K tok)</strong></td>
+                <td class="num">68.11 tok/s</td>
+                <td class="num"><strong class="accent-green">117.88</strong> / 146.46 tok/s</td>
+                <td class="num">3.53</td>
+              </tr>
+              <tr>
+                <td><strong>S3 (32K+2K Prefix)</strong></td>
+                <td class="num">60.04 tok/s</td>
+                <td class="num"><strong class="accent-green">106.95</strong> / 120.41 tok/s</td>
+                <td class="num">3.41</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>🛡️ Immutable 5-Gate Verification &amp; Silicon Findings</h2>
+          <span class="mini-badge badge-green">5 / 5 PASS</span>
+        </div>
+        <div class="commit-row">
+          <span class="mono accent-green">Gate 1–2</span>
+          <span>Single-step hidden/logit parity (<code>visit_5..41 max_abs=0.0000</code>) &amp; 5/5 prompt greedy parity.</span>
+        </div>
+        <div class="commit-row">
+          <span class="mono accent-green">Gate 3</span>
+          <span>1K–32K long-context parity (<code>cos ≥ 0.999985</code>, <code>kl ≤ 9.8e-5</code>) + <strong>100% 32K NIAH</strong> retrieval.</span>
+        </div>
+        <div class="commit-row">
+          <span class="mono accent-green">Gate 4</span>
+          <span><strong>100% bit-exact</strong> greedy speculative decoding parity (<code>first_diff = -1</code>, DFlash 2 &amp; DSpark).</span>
+        </div>
+        <div class="commit-row">
+          <span class="mono accent-green">Gate 5</span>
+          <span>16K+2K &amp; 32K+2K Hybrid Prefix Cache exactness (<code>vs_self kl = 0.0</code>, <code>cos = 0.999984</code>).</span>
+        </div>
+        <div class="commit-row">
+          <span class="mono accent-cyan">Memory</span>
+          <span><code>GPU = 24.11–24.82 GB</code> / <code>RSS = 21.71 GB</code> on 64 GB Unified Memory · <strong>0 Swapout</strong>.</span>
+        </div>
+        <div class="commit-row">
+          <span class="mono accent-orange">Apple8</span>
+          <span>Measured <code>simdgroup_half8x8</code> vs <code>float8x8</code> at identical 1× rate (<code>20.1 vs 20.4 TFLOP/s</code>); 0-ULP unrolled 128-bit <code>uint4</code> K/V loads cut 32K global attn by <code>-30.5 ms</code> with 0 B VRAM.</span>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+</body>
+</html>
