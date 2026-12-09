@@ -5769,6 +5769,24 @@ InklingPrefixHandle* inkling_prepare_prefix_cache(
     }
 }
 
+InklingPrefixHandle* inkling_extend_prefix_cache(
+    InklingEngine* eng,
+    InklingPrefixHandle* old_handle,
+    const int32_t* delta_tokens,
+    int32_t n_delta
+) {
+    try {
+        eng->restore_prefix(old_handle);
+        if (n_delta > 0) {
+            eng->prefill_tokens(delta_tokens, n_delta, false, nullptr, nullptr, eng->has_mtp);
+        }
+        return eng->snapshot_prefix();
+    } catch (const std::exception& e) {
+        std::fprintf(stderr, "[inkling_extend_prefix_cache] ERROR: %s\n", e.what());
+        return nullptr;
+    }
+}
+
 void inkling_free_prefix_cache(InklingPrefixHandle* handle) {
     delete handle;
 }
@@ -5836,7 +5854,9 @@ static int32_t run_decode_sampled_after_prefill(
     float temperature,
     float top_p,
     std::mt19937_64& rng,
-    InklingGenResult* out_res
+    InklingGenResult* out_res,
+    InklingTokenCallback cb = nullptr,
+    void* user_data = nullptr
 ) {
     const float inv_temp = 1.0f / temperature;
     out_res->out_tokens[0] = first_tok;
@@ -5845,6 +5865,7 @@ static int32_t run_decode_sampled_after_prefill(
     out_res->ttft_s = prefill_s;
     out_res->mean_accepted_tokens = 1.0;
     out_res->draft_steps = 0;
+    if (cb) cb(&first_tok, 1, user_data);
 
     if (max_new_tokens <= 1 || (stop_on_eos && first_tok == eos_token_id)) {
         out_res->num_generated = gen;
@@ -5864,6 +5885,7 @@ static int32_t run_decode_sampled_after_prefill(
             eng->build_exact_target_nucleus(0u, top_p, P[0]);
             int32_t nxt = sample_from_dist(P[0], rng);
             out_res->out_tokens[gen++] = nxt;
+            if (cb) cb(&nxt, 1, user_data);
             if (stop_on_eos && nxt == eos_token_id) break;
             cur = nxt;
         }
@@ -5910,6 +5932,7 @@ static int32_t run_decode_sampled_after_prefill(
                 eng->build_exact_target_nucleus(0u, top_p, P[0]);
                 int32_t nxt = sample_from_dist(P[0], rng);
                 out_res->out_tokens[gen++] = nxt;
+                if (cb) cb(&nxt, 1, user_data);
                 if (stop_on_eos && nxt == eos_token_id) break;
                 cur = nxt;
                 continue;
@@ -5948,6 +5971,7 @@ static int32_t run_decode_sampled_after_prefill(
                 eng->build_exact_target_nucleus(0u, top_p, P[0]);
                 int32_t nxt = sample_from_dist(P[0], rng);
                 out_res->out_tokens[gen++] = nxt;
+                if (cb) cb(&nxt, 1, user_data);
                 total_emitted_in_steps += 1;
                 draft_steps += 1;
                 if (stop_on_eos && nxt == eos_token_id) break;
@@ -6020,6 +6044,7 @@ static int32_t run_decode_sampled_after_prefill(
             eng->rollback_conv_to_slot(base_pos, uint32_t(accepted), B);
 
             bool hit_eos = false;
+            int32_t batch_start = gen;
             for (int32_t j = 0; j < accepted && gen < max_new_tokens; ++j) {
                 int32_t tok = draft_toks[j];
                 out_res->out_tokens[gen++] = tok;
@@ -6028,6 +6053,9 @@ static int32_t run_decode_sampled_after_prefill(
             if (!hit_eos && gen < max_new_tokens) {
                 out_res->out_tokens[gen++] = bonus;
                 if (stop_on_eos && bonus == eos_token_id) hit_eos = true;
+            }
+            if (cb && gen > batch_start) {
+                cb(out_res->out_tokens + batch_start, gen - batch_start, user_data);
             }
             total_emitted_in_steps += (accepted + 1);
             draft_steps += 1;
@@ -6114,6 +6142,79 @@ int32_t inkling_generate_from_prefix_sampled(
         return run_decode_sampled_after_prefill(eng, first_tok, pf_s, max_new_tokens, use_mtp, stop_on_eos, eos_token_id, temperature, top_p, rng, out_res);
     } catch (const std::exception& e) {
         std::fprintf(stderr, "[inkling_generate_from_prefix_sampled] ERROR: %s\n", e.what());
+        return -1;
+    }
+}
+
+int32_t inkling_generate_sampled_stream(
+    InklingEngine* eng,
+    const int32_t* tokens,
+    int32_t n_tokens,
+    int32_t max_new_tokens,
+    int32_t use_mtp,
+    int32_t stop_on_eos,
+    int32_t eos_token_id,
+    float temperature,
+    float top_p,
+    uint64_t seed,
+    InklingTokenCallback cb,
+    void* user_data,
+    InklingGenResult* out_res
+) {
+    if (temperature <= 0.0f) {
+        return inkling_generate_stream(eng, tokens, n_tokens, max_new_tokens, use_mtp, stop_on_eos, eos_token_id, cb, user_data, out_res);
+    }
+    try {
+        eng->reset_state();
+        std::mt19937_64 rng(seed);
+        const float inv_temp = 1.0f / temperature;
+        auto t0 = std::chrono::steady_clock::now();
+        eng->prefill_tokens(tokens, n_tokens, false, nullptr, nullptr, use_mtp != 0, inv_temp);
+        std::vector<std::pair<int32_t, float>> dist0;
+        eng->build_exact_target_nucleus(0u, top_p, dist0);
+        int32_t first_tok = sample_from_dist(dist0, rng);
+        auto t1 = std::chrono::steady_clock::now();
+        double pf_s = std::chrono::duration<double>(t1 - t0).count();
+        return run_decode_sampled_after_prefill(eng, first_tok, pf_s, max_new_tokens, use_mtp, stop_on_eos, eos_token_id, temperature, top_p, rng, out_res, cb, user_data);
+    } catch (const std::exception& e) {
+        std::fprintf(stderr, "[inkling_generate_sampled_stream] ERROR: %s\n", e.what());
+        return -1;
+    }
+}
+
+int32_t inkling_generate_from_prefix_sampled_stream(
+    InklingEngine* eng,
+    InklingPrefixHandle* handle,
+    const int32_t* suffix_tokens,
+    int32_t n_suffix,
+    int32_t max_new_tokens,
+    int32_t use_mtp,
+    int32_t stop_on_eos,
+    int32_t eos_token_id,
+    float temperature,
+    float top_p,
+    uint64_t seed,
+    InklingTokenCallback cb,
+    void* user_data,
+    InklingGenResult* out_res
+) {
+    if (temperature <= 0.0f) {
+        return inkling_generate_from_prefix_stream(eng, handle, suffix_tokens, n_suffix, max_new_tokens, use_mtp, stop_on_eos, eos_token_id, cb, user_data, out_res);
+    }
+    try {
+        eng->restore_prefix(handle);
+        std::mt19937_64 rng(seed);
+        const float inv_temp = 1.0f / temperature;
+        auto t0 = std::chrono::steady_clock::now();
+        eng->prefill_tokens(suffix_tokens, n_suffix, false, nullptr, nullptr, use_mtp != 0, inv_temp);
+        std::vector<std::pair<int32_t, float>> dist0;
+        eng->build_exact_target_nucleus(0u, top_p, dist0);
+        int32_t first_tok = sample_from_dist(dist0, rng);
+        auto t1 = std::chrono::steady_clock::now();
+        double pf_s = std::chrono::duration<double>(t1 - t0).count();
+        return run_decode_sampled_after_prefill(eng, first_tok, pf_s, max_new_tokens, use_mtp, stop_on_eos, eos_token_id, temperature, top_p, rng, out_res, cb, user_data);
+    } catch (const std::exception& e) {
+        std::fprintf(stderr, "[inkling_generate_from_prefix_sampled_stream] ERROR: %s\n", e.what());
         return -1;
     }
 }

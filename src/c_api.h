@@ -96,6 +96,12 @@ InklingPrefixHandle* inkling_prepare_prefix_cache(
     const int32_t* prefix_tokens,
     int32_t n_prefix
 );
+InklingPrefixHandle* inkling_extend_prefix_cache(
+    InklingEngine* eng,
+    InklingPrefixHandle* old_handle,
+    const int32_t* delta_tokens,
+    int32_t n_delta
+);
 void inkling_free_prefix_cache(InklingPrefixHandle* handle);
 
 int32_t inkling_generate_from_prefix(
@@ -151,6 +157,39 @@ int32_t inkling_generate_from_prefix_sampled(
     float temperature,
     float top_p,
     uint64_t seed,
+    InklingGenResult* out_res
+);
+
+int32_t inkling_generate_sampled_stream(
+    InklingEngine* eng,
+    const int32_t* tokens,
+    int32_t n_tokens,
+    int32_t max_new_tokens,
+    int32_t use_mtp,
+    int32_t stop_on_eos,
+    int32_t eos_token_id,
+    float temperature,
+    float top_p,
+    uint64_t seed,
+    InklingTokenCallback cb,
+    void* user_data,
+    InklingGenResult* out_res
+);
+
+int32_t inkling_generate_from_prefix_sampled_stream(
+    InklingEngine* eng,
+    InklingPrefixHandle* handle,
+    const int32_t* suffix_tokens,
+    int32_t n_suffix,
+    int32_t max_new_tokens,
+    int32_t use_mtp,
+    int32_t stop_on_eos,
+    int32_t eos_token_id,
+    float temperature,
+    float top_p,
+    uint64_t seed,
+    InklingTokenCallback cb,
+    void* user_data,
     InklingGenResult* out_res
 );
 

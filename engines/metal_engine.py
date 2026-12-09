@@ -120,6 +120,8 @@ class MetalInklingEngine(BaseInklingEngine):
 
         L.inkling_prepare_prefix_cache.argtypes = [c_void_p, c_int32_p, c_int32]
         L.inkling_prepare_prefix_cache.restype = c_void_p
+        L.inkling_extend_prefix_cache.argtypes = [c_void_p, c_void_p, c_int32_p, c_int32]
+        L.inkling_extend_prefix_cache.restype = c_void_p
         L.inkling_free_prefix_cache.argtypes = [c_void_p]
 
         L.inkling_generate_from_prefix.argtypes = [
@@ -144,6 +146,20 @@ class MetalInklingEngine(BaseInklingEngine):
             ctypes.c_float, ctypes.c_float, ctypes.c_uint64, ctypes.POINTER(_GenResultC)
         ]
         L.inkling_generate_from_prefix_sampled.restype = c_int32
+
+        L.inkling_generate_sampled_stream.argtypes = [
+            c_void_p, c_int32_p, c_int32, c_int32, c_int32, c_int32, c_int32,
+            ctypes.c_float, ctypes.c_float, ctypes.c_uint64,
+            c_tok_cb, c_void_p, ctypes.POINTER(_GenResultC)
+        ]
+        L.inkling_generate_sampled_stream.restype = c_int32
+
+        L.inkling_generate_from_prefix_sampled_stream.argtypes = [
+            c_void_p, c_void_p, c_int32_p, c_int32, c_int32, c_int32, c_int32, c_int32,
+            ctypes.c_float, ctypes.c_float, ctypes.c_uint64,
+            c_tok_cb, c_void_p, ctypes.POINTER(_GenResultC)
+        ]
+        L.inkling_generate_from_prefix_sampled_stream.restype = c_int32
 
         L.inkling_get_mem_stats.argtypes = [c_void_p, ctypes.POINTER(_MemStatsC)]
         L.inkling_profile_decode.argtypes = [c_void_p, c_int32_p, c_int32, c_int32, ctypes.POINTER(_ProfileStatsC)]
@@ -241,6 +257,18 @@ class MetalInklingEngine(BaseInklingEngine):
             raise RuntimeError("inkling_prepare_prefix_cache failed")
         return _PrefixHandleWrapper(self._lib, ptr)
 
+    def extend_prefix_cache(self, old_handle: Any, delta_ids: List[int]) -> Any:
+        d_arr = np.ascontiguousarray(delta_ids, dtype=np.int32)
+        ptr = self._lib.inkling_extend_prefix_cache(
+            self._eng,
+            old_handle.ptr,
+            d_arr.ctypes.data_as(ctypes.POINTER(ctypes.c_int32)),
+            len(d_arr),
+        )
+        if not ptr:
+            raise RuntimeError("inkling_extend_prefix_cache failed")
+        return _PrefixHandleWrapper(self._lib, ptr)
+
     def generate_from_prefix_cache(
         self,
         prefix_handle: Any,
@@ -286,6 +314,9 @@ class MetalInklingEngine(BaseInklingEngine):
         use_mtp: bool = True,
         stop_on_eos: bool = True,
         prefix_handle: Any = None,
+        temperature: float = 0.0,
+        top_p: float = 0.95,
+        seed: Optional[int] = None,
     ) -> GenerateResult:
         tok_arr = np.ascontiguousarray(token_ids, dtype=np.int32)
         out_arr = np.empty(max_new_tokens, dtype=np.int32)
@@ -297,7 +328,42 @@ class MetalInklingEngine(BaseInklingEngine):
                 on_tokens([int(ptr[i]) for i in range(n)])
 
         c_cb = self._c_tok_cb(_cb)
-        if prefix_handle is not None:
+        if temperature > 0.0:
+            use_seed = int(seed) if seed is not None else int.from_bytes(os.urandom(8), "little")
+            if prefix_handle is not None:
+                rc = self._lib.inkling_generate_from_prefix_sampled_stream(
+                    self._eng,
+                    prefix_handle.ptr,
+                    tok_arr.ctypes.data_as(ctypes.POINTER(ctypes.c_int32)),
+                    len(tok_arr),
+                    int(max_new_tokens),
+                    1 if use_mtp else 0,
+                    1 if stop_on_eos else 0,
+                    self.eos_token_id,
+                    float(temperature),
+                    float(top_p),
+                    use_seed,
+                    c_cb,
+                    None,
+                    ctypes.byref(res_c),
+                )
+            else:
+                rc = self._lib.inkling_generate_sampled_stream(
+                    self._eng,
+                    tok_arr.ctypes.data_as(ctypes.POINTER(ctypes.c_int32)),
+                    len(tok_arr),
+                    int(max_new_tokens),
+                    1 if use_mtp else 0,
+                    1 if stop_on_eos else 0,
+                    self.eos_token_id,
+                    float(temperature),
+                    float(top_p),
+                    use_seed,
+                    c_cb,
+                    None,
+                    ctypes.byref(res_c),
+                )
+        elif prefix_handle is not None:
             rc = self._lib.inkling_generate_from_prefix_stream(
                 self._eng,
                 prefix_handle.ptr,
