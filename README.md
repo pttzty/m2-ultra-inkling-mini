@@ -20,9 +20,9 @@
 
 ## Real-Time 3-Way Speed Showdown (37.4s · 1× Playback)
 
-[![Watch 37s Real-Time 3-Way Speed Showdown](docs/assets/comparison_poster.png)](https://pttzty.github.io/m2-ultra-inkling-mini/demo.html)
+[![37s Real-Time 3-Way Speed Showdown](docs/assets/inkling_3way_comparison.gif)](https://pttzty.github.io/m2-ultra-inkling-mini/demo.html)
 
-> **Click image to play the 37.4s 1080p60 real-time (1×) comparison** ([Web Player](https://pttzty.github.io/m2-ultra-inkling-mini/demo.html) · [Direct MP4](docs/assets/inkling_3way_comparison.mp4)) — identical native weights (`NVFP4 + MXFP8 + BF16`), `BS = 1`, greedy `temp = 0`, 0 swap:
+> **Click to open the full 1080p60 MP4 player** ([Web Player](https://pttzty.github.io/m2-ultra-inkling-mini/demo.html) · [Direct MP4](docs/assets/inkling_3way_comparison.mp4)) — identical native weights (`NVFP4 + MXFP8 + BF16`), `BS = 1`, greedy `temp = 0`, 0 swap:
 >
 > | Engine | Decode Speed | Total Elapsed | TTFT | Relative |
 > |---|---:|---:|---:|---:|
